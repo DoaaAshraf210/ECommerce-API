@@ -22,40 +22,49 @@ namespace ECommerce.Application.Services
 
         }
 
-        public async Task<PagedResult<ProductDto>> GetPagedAsync(ProductQueryParams q)
+        public async Task<PagedResult<ProductDto>> GetPagedAsync(ProductQueryParams q, bool includeInactive = false)
         {
-            var pageNumber = Math.Max(1, q.PageNumber);
-            var pageSize = Math.Clamp(q.PageSize, 1, 50);
-            var search = q.Search?.Trim().ToLowerInvariant();
-
-            var key = CacheKeys.ProductList(pageNumber, pageSize, search, q.CategoryId, q.BrandId);
+            var filter = new ProductFilter(
+                Math.Max(1, q.PageNumber),
+                Math.Clamp(q.PageSize, 1, 50),
+                q.Search?.Trim().ToLowerInvariant(),
+                q.CategoryId,
+                q.BrandId,
+                q.MinPrice is { } min ? Math.Round(min, 2) : null,
+                q.MaxPrice is { } max ? Math.Round(max, 2) : null,
+                q.InStock,
+                q.Sort,
+                includeInactive);
 
             return await _cache.GetOrCreateAsync(
-                key,
+                CacheKeys.ProductList(filter),
                 async ct =>
                 {
-                    var result = await _uow.Products.GetPagedAsync(
-                        pageNumber, pageSize, search, q.CategoryId, q.BrandId);
-
+                    var result = await _uow.Products.GetPagedAsync(filter);
                     var items = result.Items.Select(p => p.ToDto()).ToList();
-                    return new PagedResult<ProductDto>(items, result.TotalCount, pageNumber, pageSize);
+                    return new PagedResult<ProductDto>(items, result.TotalCount, filter.PageNumber, filter.PageSize);
                 },
                 expiration: TimeSpan.FromMinutes(2),
                 tags: new[] { CacheTags.Products });
         }
-
-        public Task<ProductDto> GetByIdAsync(int id)
-            => _cache.GetOrCreateAsync(
+        public async Task<ProductDto> GetByIdAsync(int id, bool includeInactive = false)
+        {
+            var dto = await _cache.GetOrCreateAsync(
                 CacheKeys.Product(id),
                 async ct =>
                 {
                     var product = await _uow.Products.GetByIdWithDetailsAsync(id)
                         ?? throw new NotFoundException("Product", id);
-
                     return product.ToDto();
                 },
                 expiration: TimeSpan.FromMinutes(5),
                 tags: new[] { CacheTags.Products });
+
+            if (!dto.IsActive && !includeInactive)
+                throw new NotFoundException("Product", id);
+
+            return dto;
+        }
         public async Task<ProductDto> CreateAsync(CreateProductDto dto)
         {
             await EnsureCategoryAndBrandExistAsync(dto.CategoryId, dto.BrandId);

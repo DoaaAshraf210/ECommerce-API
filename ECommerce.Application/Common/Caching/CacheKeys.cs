@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.Interfaces;
+﻿using ECommerce.Application.Common.Models;
+using ECommerce.Application.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -20,11 +21,9 @@ public static class CacheKeys
     public const string Brands = "brands:all";
 
     public static string Product(int id) => $"products:{id}";
-
-    public static string ProductList(
-        int page, int size, string? search, int? categoryId, int? brandId)
-        => $"products:list:{page}:{size}:{Uri.EscapeDataString(search ?? "")}:{categoryId}:{brandId}";
-
+    public static string ProductList(ProductFilter f)
+        => FormattableString.Invariant(
+            $"products:list:{f.PageNumber}:{f.PageSize}:{Uri.EscapeDataString(f.Search ?? "")}:{f.CategoryId}:{f.BrandId}:{f.MinPrice}:{f.MaxPrice}:{f.InStock}:{f.Sort}:{(f.IncludeInactive ? "all" : "active")}");
     public const string DashboardSummary = "dashboard:summary";
     public static string DashboardSales(int days) => $"dashboard:sales:{days}";
     public static string DashboardTopProducts(int days, int take) => $"dashboard:top:{days}:{take}";

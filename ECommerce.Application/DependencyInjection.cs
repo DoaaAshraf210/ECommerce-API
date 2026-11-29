@@ -22,7 +22,7 @@ namespace ECommerce.Application
             services.AddValidatorsFromAssemblyContaining<CreateProductDtoValidator>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IProductImageService, ProductImageService>();
-
+            services.AddScoped<IAddressService, AddressService>();
 
             return services;
         }

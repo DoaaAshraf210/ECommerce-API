@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.DTOs.Auth;
+﻿using ECommerce.API.Models;
+using ECommerce.Application.DTOs.Auth;
 using ECommerce.Application.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -42,7 +43,8 @@ namespace ECommerce.API.Controllers
         public async Task<IActionResult> ForgotPassword(ForgotPasswordDto dto)
         {
             await _auth.ForgotPasswordAsync(dto);
-            return Ok(new { message = "If this email is registered, a password reset link has been sent." });
+            return Ok(ApiResponse<object?>.Ok(null,
+                "If this email is registered, a password reset link has been sent."));
         }
 
         [HttpPost("reset-password")]

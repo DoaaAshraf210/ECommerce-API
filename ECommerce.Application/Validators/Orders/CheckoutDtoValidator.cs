@@ -13,8 +13,18 @@ namespace ECommerce.Application.Validators.Orders
         public CheckoutDtoValidator()
         {
 
-            RuleFor(x => x.ShippingAddress).NotNull()
-                .SetValidator(new ShippingAddressDtoValidator());
+            RuleFor(x => x)
+                    .Must(x => x.AddressId.HasValue ^ (x.ShippingAddress is not null))
+                   .WithMessage("Provide either addressId or shippingAddress, not both.");
+
+            RuleFor(x => x.ShippingAddress!)
+                .SetValidator(new ShippingAddressDtoValidator())
+                .When(x => x.ShippingAddress is not null);
+
+
+
+
+
         }
     }
 }

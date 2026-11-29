@@ -17,12 +17,11 @@ namespace ECommerce.API.Controllers
 
         [HttpGet]
         public async Task<ActionResult<PagedResult<ProductDto>>> GetAll([FromQuery] ProductQueryParams query)
-         => Ok(await _service.GetPagedAsync(query));
+     => Ok(await _service.GetPagedAsync(query, User.IsInRole(Roles.Admin)));
 
         [HttpGet("{id:int}")]
         public async Task<ActionResult<ProductDto>> GetById(int id)
-            => Ok(await _service.GetByIdAsync(id));
-
+            => Ok(await _service.GetByIdAsync(id, User.IsInRole(Roles.Admin)));
         [HttpPost]
         [Authorize(Roles = Roles.Admin)]
 

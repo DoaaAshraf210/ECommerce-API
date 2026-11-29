@@ -8,10 +8,11 @@ namespace ECommerce.Application.Services
 {
     public interface IProductService
     {
-        Task<PagedResult<ProductDto>> GetPagedAsync(ProductQueryParams query);
-        Task<ProductDto> GetByIdAsync(int id);
+        Task<PagedResult<ProductDto>> GetPagedAsync(ProductQueryParams query, bool includeInactive = false);
+        Task<ProductDto> GetByIdAsync(int id, bool includeInactive = false);
         Task<ProductDto> CreateAsync(CreateProductDto dto);
         Task UpdateAsync(int id, UpdateProductDto dto);
         Task DeleteAsync(int id);
+      
     }
 }

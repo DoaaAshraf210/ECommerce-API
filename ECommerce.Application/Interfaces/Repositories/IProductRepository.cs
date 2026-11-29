@@ -11,12 +11,7 @@ namespace ECommerce.Application.Interfaces.Repositories
 
         Task<Product?> GetByIdWithDetailsAsync(int id);
 
-        Task<PagedResult<Product>> GetPagedAsync(
-            int pageNumber,
-            int pageSize,
-            string? search,
-            int? categoryId,
-            int? brandId);
+        Task<PagedResult<Product>> GetPagedAsync(ProductFilter filter);
 
         Task<bool> SkuExistsAsync(string sku, int? excludeId = null);
 

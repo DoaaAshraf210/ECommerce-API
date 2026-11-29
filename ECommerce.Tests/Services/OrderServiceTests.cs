@@ -22,6 +22,7 @@ namespace ECommerce.Tests.Services
         private readonly Mock<ICartRepository> _carts = new();
         private readonly Mock<IOrderRepository> _orders = new();
         private readonly Mock<IProductRepository> _products = new();
+        private readonly Mock<IAddressRepository> _addresses = new();
         private readonly OrderService _sut;
 
         private readonly Mock<IAdminNotifier> _notifier = new();
@@ -31,12 +32,12 @@ namespace ECommerce.Tests.Services
             _uow.Setup(u => u.Carts).Returns(_carts.Object);
             _uow.Setup(u => u.Orders).Returns(_orders.Object);
             _uow.Setup(u => u.Products).Returns(_products.Object);
-
+            _uow.Setup(u => u.Addresses).Returns(_addresses.Object);
             _sut = new OrderService(_uow.Object, NullLogger<OrderService>.Instance, _notifier.Object);
         }
 
         private static CheckoutDto ValidCheckout() =>
-            new(new ShippingAddressDto("Doaa", "01012345678", "Street 1", "Minya", null));
+      new(new ShippingAddressDto("Doaa", "01012345678", "Street 1", "Minya", null), null);
 
         private static Product NewProduct(int id = 1, int stock = 10, decimal price = 100m) =>
             new() { Id = id, Name = "Phone", Sku = $"PH-{id}", Price = price, StockQuantity = stock, IsActive = true };

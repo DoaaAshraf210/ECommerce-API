@@ -8,6 +8,7 @@ using ECommerce.Application.Interfaces.Repositories;
 using ECommerce.Application.Mappings;
 using ECommerce.Domain.Entities;
 using ECommerce.Domain.Enums;
+using ECommerce.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
@@ -36,12 +37,24 @@ namespace ECommerce.Application.Services
             var cart = await _uow.Carts.GetByUserIdWithItemsAsync(userId);
             if (cart is null || cart.Items.Count == 0)
                 throw new BadRequestException("Your cart is empty.");
+            ShippingAddress shipping;
 
+            if (dto.AddressId is int addressId)
+            {
+                var saved = (await _uow.Addresses.GetByUserAsync(userId)).FirstOrDefault(a => a.Id == addressId)
+                    ?? throw new NotFoundException("Address", addressId);
+
+                shipping = saved.ToShippingAddress();
+            }
+            else
+            {
+                shipping = dto.ShippingAddress!.ToEntity();
+            }
             var order = new Order
             {
                 OrderNumber = GenerateOrderNumber(),
                 UserId = userId,
-                ShippingAddress = dto.ShippingAddress.ToEntity()
+                ShippingAddress = shipping
             };
 
             var affectedProducts = cart.Items.Select(i => i.Product).ToList();

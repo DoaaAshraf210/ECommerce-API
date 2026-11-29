@@ -1,4 +1,5 @@
 ﻿using ECommerce.Application.Common.Models;
+using ECommerce.Application.DTOs.Products;
 using ECommerce.Application.Interfaces.Repositories;
 using ECommerce.Domain.Entities;
 using ECommerce.Infrastructure.Persistence;
@@ -23,7 +24,7 @@ namespace ECommerce.Infrastructure.Repositories
             .Include(p => p.Images)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        public async Task<PagedResult<Product>> GetPagedAsync(int pageNumber, int pageSize, string? search, int? categoryId, int? brandId)
+        public async Task<PagedResult<Product>> GetPagedAsync(ProductFilter f)
         {
             var query = _set
                 .AsNoTracking()
@@ -32,27 +33,35 @@ namespace ECommerce.Infrastructure.Repositories
                 .Include(p => p.Images)
                 .AsQueryable();
 
-            if (!string.IsNullOrWhiteSpace(search))
-                query = query.Where(p => p.Name.Contains(search) || p.Sku.Contains(search));
+            if (!f.IncludeInactive)
+                query = query.Where(p => p.IsActive);
 
-            if (categoryId.HasValue)
-                query = query.Where(p => p.CategoryId == categoryId.Value);
+            if (!string.IsNullOrWhiteSpace(f.Search))
+                query = query.Where(p => p.Name.Contains(f.Search) || p.Sku.Contains(f.Search));
 
-            if (brandId.HasValue)
-                query = query.Where(p => p.BrandId == brandId.Value);
+            if (f.CategoryId.HasValue) query = query.Where(p => p.CategoryId == f.CategoryId.Value);
+            if (f.BrandId.HasValue) query = query.Where(p => p.BrandId == f.BrandId.Value);
+            if (f.MinPrice.HasValue) query = query.Where(p => p.Price >= f.MinPrice.Value);
+            if (f.MaxPrice.HasValue) query = query.Where(p => p.Price <= f.MaxPrice.Value);
+            if (f.InStock == true) query = query.Where(p => p.StockQuantity > 0);
 
             var totalCount = await query.CountAsync();
 
+            query = f.Sort switch
+            {
+                ProductSort.PriceAsc => query.OrderBy(p => p.Price).ThenBy(p => p.Id),
+                ProductSort.PriceDesc => query.OrderByDescending(p => p.Price).ThenBy(p => p.Id),
+                ProductSort.NameAsc => query.OrderBy(p => p.Name).ThenBy(p => p.Id),
+                _ => query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+            };
+
             var items = await query
-                .OrderBy(p => p.Id)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
+                .Skip((f.PageNumber - 1) * f.PageSize)
+                .Take(f.PageSize)
                 .ToListAsync();
 
-            return new PagedResult<Product>(items, totalCount, pageNumber, pageSize);
+            return new PagedResult<Product>(items, totalCount, f.PageNumber, f.PageSize);
         }
-
-
         public async Task<bool> SkuExistsAsync(string sku, int? excludeId = null)
         => await _set.AnyAsync(p => p.Sku == sku && (excludeId == null || p.Id != excludeId));
         public async Task<List<Product>> GetByIdsAsync(IReadOnlyCollection<int> ids)

@@ -29,10 +29,10 @@ namespace ECommerce.Infrastructure
                 options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
 
 
-            services.AddScoped(typeof(IGenericRepository<>),typeof(GenericRepository<>));
+            services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
             services.AddScoped<IProductRepository, ProductRepository>();
             services.AddScoped<ICategoryRepository, CategoryRepository>();
-            services.AddScoped<IBrandRepository, BrandRepository>(); 
+            services.AddScoped<IBrandRepository, BrandRepository>();
             services.AddScoped<ICartRepository, CartRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -87,7 +87,7 @@ namespace ECommerce.Infrastructure
                 });
             }
 
-            services.AddHybridCache();                                 
+            services.AddHybridCache();
             services.AddSingleton<ICacheService, HybridCacheService>();
             services.AddScoped<IDashboardQueries, DashboardQueries>();
             services.AddScoped<IUserAdminService, UserAdminService>();
@@ -99,7 +99,8 @@ namespace ECommerce.Infrastructure
             services.AddHealthChecks()
                 .AddDbContextCheck<ApplicationDbContext>("database", tags: new[] { "ready" })
                 .AddCheck<CacheHealthCheck>("cache", tags: new[] { "ready" });
-
+            services.AddScoped<IAccountService, AccountService>();
+            services.AddScoped<IAddressRepository, AddressRepository>();
             return services;
         }
     }

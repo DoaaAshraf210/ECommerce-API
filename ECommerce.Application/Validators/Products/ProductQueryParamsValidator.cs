@@ -22,6 +22,12 @@ namespace ECommerce.Application.Validators.Products
             RuleFor(x => x.PageSize)
                 .InclusiveBetween(1, 50)
                 .WithMessage("Page size must be between 1 and 50.");
+            RuleFor(x => x.MinPrice).InclusiveBetween(0m, 10_000_000m);
+            RuleFor(x => x.MaxPrice).InclusiveBetween(0m, 10_000_000m);
+            RuleFor(x => x)
+                .Must(x => !x.MinPrice.HasValue || !x.MaxPrice.HasValue || x.MinPrice <= x.MaxPrice)
+                .WithMessage("MinPrice must be less than or equal to MaxPrice.");
+            RuleFor(x => x.Sort).IsInEnum();
         }
 
 

@@ -11,6 +11,7 @@ namespace ECommerce.Application.Interfaces.Repositories
         IBrandRepository Brands { get; }
         ICartRepository Carts { get; }
         IOrderRepository Orders { get; }
+        IAddressRepository Addresses { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }

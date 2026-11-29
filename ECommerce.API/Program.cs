@@ -1,8 +1,11 @@
 
+using ECommerce.API.Extensions;
 using ECommerce.API.Filters;
 using ECommerce.API.Handlers;
 using ECommerce.API.Hubs;
 using ECommerce.API.Hubs;
+using ECommerce.API.Json;
+using ECommerce.API.Models;
 using ECommerce.Application;
 using ECommerce.Application.Interfaces;
  using ECommerce.Infrastructure;
@@ -10,16 +13,17 @@ using ECommerce.Infrastructure.Identity;
 using ECommerce.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Serilog;
-using Serilog;
+using Serilog.Events;
+using Serilog.Events;
 using System.Text;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 namespace ECommerce.API
 {
@@ -39,16 +43,21 @@ namespace ECommerce.API
             builder.Services.AddControllers(options =>
             {
                 options.Filters.Add<ValidationFilter>();
-            }).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
+                options.Filters.Add<ApiResponseFilter>();
+            }).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter())).AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new UtcDateTimeConverter())); ;
             builder.Services.Configure<ApiBehaviorOptions>(options =>
             {
                 options.InvalidModelStateResponseFactory = context =>
-                    new BadRequestObjectResult(new ValidationProblemDetails(context.ModelState)
-                    {
-                        Status = StatusCodes.Status400BadRequest,
-                        Title = "Validation failed",
-                        Instance = context.HttpContext.Request.Path
-                    });
+                {
+                    var errors = ApiResponseWriter.BuildErrors(
+                        context.ModelState
+                            .Where(e => e.Value?.Errors.Count > 0)
+                            .SelectMany(e => e.Value!.Errors.Select(x =>
+                                (e.Key, string.IsNullOrWhiteSpace(x.ErrorMessage) ? "Invalid value." : x.ErrorMessage))));
+
+                    return new BadRequestObjectResult(
+                        ApiResponse<object>.Fail("Validation failed", errors, context.HttpContext.TraceIdentifier));
+                };
             });
             builder.Services.AddApplication();
             builder.Services.AddInfrastructure(builder.Configuration);
@@ -93,7 +102,17 @@ namespace ECommerce.API
                             }
 
                             return Task.CompletedTask;
-                        }
+                        },
+                        OnChallenge = context =>
+                            {
+                                context.HandleResponse();
+                                context.Response.Headers["WWW-Authenticate"] = "Bearer";
+                                return ApiResponseWriter.WriteAsync(context.HttpContext, StatusCodes.Status401Unauthorized,
+                                    "Authentication is required, or your session has expired.");
+                            },
+                        OnForbidden = context => ApiResponseWriter.WriteAsync(context.HttpContext,
+                            StatusCodes.Status403Forbidden, "You do not have permission to perform this action.")
+
                     };
                 });
 
@@ -150,16 +169,9 @@ namespace ECommerce.API
                         context.HttpContext.Response.Headers.RetryAfter =
                             ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString();
 
-                    context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-                    await context.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
-                    {
-                        Status = StatusCodes.Status429TooManyRequests,
-                        Title = "Too Many Requests",
-                        Detail = "Too many requests. Please try again later.",
-                        Instance = context.HttpContext.Request.Path
-                    }, ct);
+                    await ApiResponseWriter.WriteAsync(context.HttpContext,
+                        StatusCodes.Status429TooManyRequests, "Too many requests. Please try again later.", ct: ct);
                 };
-
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
                     RateLimitPartition.GetFixedWindowLimiter(ClientKey(ctx), _ => new FixedWindowRateLimiterOptions
                     {
@@ -197,10 +209,33 @@ namespace ECommerce.API
                 redisConfigured ? "Redis (L2) + memory (L1)" : "memory only (L1)");
             await IdentitySeeder.SeedRolesAsync(app.Services);
             await IdentitySeeder.SeedAdminAsync(app.Services, app.Configuration);
-            app.UseSerilogRequestLogging();
+            app.UseSerilogRequestLogging(options =>
+            {
+                options.GetLevel = (ctx, _, ex) =>
+                    ex is not null || ctx.Response.StatusCode >= 500
+                        ? LogEventLevel.Error
+                        : ctx.Request.Path.StartsWithSegments("/health")
+                            ? LogEventLevel.Verbose            // مش هيظهر
+                            : LogEventLevel.Information;
+            });
             app.UseExceptionHandler();            // Configure the HTTP request pipeline.
-        
-            
+            app.UseStatusCodePages(async context =>
+            {
+                var http = context.HttpContext;
+                if (!http.Request.Path.StartsWithSegments("/api")) return;
+
+                var status = http.Response.StatusCode;
+                var message = status switch
+                {
+                    404 => "The requested resource was not found.",
+                    405 => "Method not allowed.",
+                    415 => "Unsupported media type.",
+                    _ => "The request could not be completed."
+                };
+                
+                await ApiResponseWriter.WriteAsync(http, status, message);
+            });
+
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();

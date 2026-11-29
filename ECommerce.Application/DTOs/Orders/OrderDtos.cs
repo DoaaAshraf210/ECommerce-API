@@ -5,7 +5,7 @@ namespace ECommerce.Application.DTOs.Orders;
 public record ShippingAddressDto(
     string FullName, string Phone, string Street, string City, string? PostalCode);
 
-public record CheckoutDto(ShippingAddressDto ShippingAddress);
+public record CheckoutDto(ShippingAddressDto? ShippingAddress, int? AddressId);
 
 public record OrderItemDto(
     int ProductId, string ProductName, string Sku,

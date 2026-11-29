@@ -18,13 +18,15 @@ namespace ECommerce.Infrastructure.Repositories
 
         public ICartRepository Carts { get; }
         public IOrderRepository Orders { get; }
+        public IAddressRepository Addresses { get; }
 
         public UnitOfWork(ApplicationDbContext context,
         IProductRepository products,
         ICategoryRepository categories,
         IBrandRepository brands,
         ICartRepository carts,
-        IOrderRepository orders)
+        IOrderRepository orders,
+        IAddressRepository addresses)
         {
             _context = context;
             Products = products;
@@ -32,6 +34,7 @@ namespace ECommerce.Infrastructure.Repositories
             Brands = brands;
             Carts = carts;
             Orders = orders;
+            Addresses = addresses;
         }
 
 
