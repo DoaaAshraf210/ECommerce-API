@@ -1,6 +1,8 @@
-﻿using ECommerce.API.Models;
+﻿using ECommerce.API.Extensions;
+using ECommerce.API.Models;
 using ECommerce.Application.DTOs.Auth;
 using ECommerce.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -58,7 +60,22 @@ namespace ECommerce.API.Controllers
         [HttpPost("google")]
         public async Task<ActionResult<AuthResponseDto>> Googel(GoogleLoginDto dto) 
             => await _auth.GoogleLoginAsync(dto);
+     
+        [HttpPost("confirm-email")]
+        public async Task<IActionResult> ConfirmEmail(ConfirmEmailDto dto)
+        {
+            await _auth.ConfirmEmailAsync(dto);
+            return NoContent();
+        }
 
+        [HttpPost("resend-confirmation")]
+        [Authorize]
+        [EnableRateLimiting("email")]
+        public async Task<IActionResult> ResendConfirmation()
+        {
+            await _auth.ResendConfirmationAsync(User.GetUserId());
+            return NoContent();
+        }
 
 
     }

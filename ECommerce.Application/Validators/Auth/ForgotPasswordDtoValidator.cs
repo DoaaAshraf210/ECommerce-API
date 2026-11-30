@@ -6,9 +6,9 @@ using System.Text;
 
 namespace ECommerce.Application.Validators.Auth
 {
-    public class ForgotPasswordDtoValidator : AbstractValidator<ForgotPasswordDto>
+    public class ConfirmEmailDtoValidator : AbstractValidator<ForgotPasswordDto>
     {
-        public ForgotPasswordDtoValidator()
+        public ConfirmEmailDtoValidator()
         {
             RuleFor(f => f.Email)
                 .NotEmpty().WithMessage("Email is required.")

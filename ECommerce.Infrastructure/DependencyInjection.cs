@@ -95,12 +95,16 @@ namespace ECommerce.Infrastructure
             services.AddSingleton<IFileStorage, LocalFileStorage>();
             services.Configure<StorageSettings>(configuration.GetSection("Storage"));
             services.AddSingleton<IFileStorage, LocalFileStorage>();
-
             services.AddHealthChecks()
                 .AddDbContextCheck<ApplicationDbContext>("database", tags: new[] { "ready" })
                 .AddCheck<CacheHealthCheck>("cache", tags: new[] { "ready" });
             services.AddScoped<IAccountService, AccountService>();
             services.AddScoped<IAddressRepository, AddressRepository>();
+            services.AddScoped<IUserDirectory, UserDirectory>();
+            services.AddSingleton<IAppLinks, AppLinks>();
+            services.AddSingleton<EmailQueue>();
+            services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+            services.AddHostedService<EmailSenderService>(); 
             return services;
         }
     }

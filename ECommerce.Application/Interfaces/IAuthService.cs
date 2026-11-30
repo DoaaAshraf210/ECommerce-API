@@ -14,5 +14,7 @@ namespace ECommerce.Application.Interfaces
         Task ForgotPasswordAsync(ForgotPasswordDto dto);
         Task ResetPasswordAsync(ResetPasswordDto dto);
         Task<AuthResponseDto> GoogleLoginAsync(GoogleLoginDto dto);
+        Task ConfirmEmailAsync(ConfirmEmailDto dto);
+        Task ResendConfirmationAsync(Guid userId);
     }
 }

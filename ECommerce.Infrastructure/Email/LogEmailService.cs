@@ -12,7 +12,7 @@ namespace ECommerce.Infrastructure.Email
 
         public LogEmailService(ILogger<LogEmailService> logger) => _logger = logger;
 
-        public Task SendAsync(string to, string subject, string htmlBody)
+        public Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default)
         {
             _logger.LogInformation("DEV EMAIL to {To} | {Subject} | {Body}", to, subject, htmlBody);
             return Task.CompletedTask;

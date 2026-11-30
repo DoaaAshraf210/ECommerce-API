@@ -23,4 +23,7 @@
     <ProjectReference Include="..\ECommerce.Application\ECommerce.Application.csproj" />
   </ItemGroup>
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="ECommerce.Tests" />
+	</ItemGroup>
 </Project>

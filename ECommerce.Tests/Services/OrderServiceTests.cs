@@ -1,4 +1,5 @@
 ﻿using ECommerce.Application.Common.Exceptions;
+using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Notifications;
 using ECommerce.Application.DTOs.Orders;
 using ECommerce.Application.Interfaces;
@@ -24,6 +25,9 @@ namespace ECommerce.Tests.Services
         private readonly Mock<IProductRepository> _products = new();
         private readonly Mock<IAddressRepository> _addresses = new();
         private readonly OrderService _sut;
+        private readonly Mock<IUserDirectory> _users = new();
+        private readonly Mock<IEmailQueue> _emails = new();
+        private readonly Mock<IAppLinks> _links = new();
 
         private readonly Mock<IAdminNotifier> _notifier = new();
 
@@ -33,7 +37,24 @@ namespace ECommerce.Tests.Services
             _uow.Setup(u => u.Orders).Returns(_orders.Object);
             _uow.Setup(u => u.Products).Returns(_products.Object);
             _uow.Setup(u => u.Addresses).Returns(_addresses.Object);
-            _sut = new OrderService(_uow.Object, NullLogger<OrderService>.Instance, _notifier.Object);
+
+
+            _users.Setup(u => u.GetContactAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync((Guid id, CancellationToken _) =>
+                      new UserContact(id, "Doaa", "doaa@test.com", true));
+            _links.Setup(l => l.Order(It.IsAny<int>())).Returns("https://shop.test/orders/1");
+
+            _sut = new OrderService(_uow.Object,
+                new NullLogger<OrderService>(),
+                _notifier.Object,
+                _users.Object,
+                _emails.Object,
+                _links.Object);
+
+
+
+
+
         }
 
         private static CheckoutDto ValidCheckout() =>
@@ -308,5 +329,75 @@ namespace ECommerce.Tests.Services
                 It.IsAny<IReadOnlyList<LowStockNotification>>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
+
+
+
+
+
+
+
+        // ===== Email tests =====
+
+        private void SetupCartForEmailTests(Guid userId)
+        {
+            var product = NewProduct();
+            var cart = new Cart { UserId = userId };
+            cart.Items.Add(new CartItem { ProductId = product.Id, Product = product, Quantity = 1 });
+
+            _carts.Setup(c => c.GetByUserIdWithItemsAsync(userId)).ReturnsAsync(cart);
+        }
+
+        [Fact]
+        public async Task CheckoutAsync_EmailNotConfirmed_ThrowsAndSavesNothing()
+        {
+            var userId = Guid.NewGuid();
+            _users.Setup(u => u.GetContactAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new UserContact(userId, "Doaa", "doaa@test.com", false));
+
+            await Assert.ThrowsAsync<EmailNotConfirmedException>(
+                () => _sut.CheckoutAsync(userId, ValidCheckout()));
+
+            _uow.Verify(u => u.SaveChangesAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task CheckoutAsync_Success_QueuesConfirmationEmail()
+        {
+            var userId = Guid.NewGuid();
+            SetupCartForEmailTests(userId);
+
+            await _sut.CheckoutAsync(userId, ValidCheckout());
+
+            _emails.Verify(e => e.Enqueue(It.Is<EmailMessage>(m =>
+                m.To == "doaa@test.com" && m.Subject.Contains("ORD"))), Times.Once);
+        }
+        [Fact]
+        public async Task CancelMyOrderAsync_QueuesCancelledEmail()
+        {
+            var userId = Guid.NewGuid();
+            var product = NewProduct(id: 1, stock: 7);
+            var order = NewOrder(userId, OrderStatus.Pending, productId: 1, quantity: 3);
+
+            _orders.Setup(o => o.GetByIdWithItemsAsync(5)).ReturnsAsync(order);
+            _products.Setup(p => p.GetByIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
+                     .ReturnsAsync(new List<Product> { product });
+
+            await _sut.CancelMyOrderAsync(userId, 5);
+
+            _emails.Verify(e => e.Enqueue(It.Is<EmailMessage>(m =>
+                m.Subject.Contains("Cancelled", StringComparison.OrdinalIgnoreCase))), Times.Once);
+        }
+
+        [Fact]
+        public async Task CheckoutAsync_EnqueueFails_StillSucceeds()
+        {
+            var userId = Guid.NewGuid();
+            SetupCartForEmailTests(userId);
+            _emails.Setup(e => e.Enqueue(It.IsAny<EmailMessage>())).Returns(false);
+
+            var result = await _sut.CheckoutAsync(userId, ValidCheckout());
+
+            Assert.NotNull(result);
+        }
     }
 }

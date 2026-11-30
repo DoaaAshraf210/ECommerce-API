@@ -113,6 +113,7 @@ namespace ECommerce.Application.Services
 
             if (!await _uow.Brands.ExistsAsync(b => b.Id == brandId))
                 throw new NotFoundException("Brand", brandId);
+
         }
     }
 }

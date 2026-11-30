@@ -1,6 +1,8 @@
 ﻿using ECommerce.Application.Common.Constants;
 using ECommerce.Application.Common.Exceptions;
+using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Auth;
+using ECommerce.Application.Emails;
 using ECommerce.Application.Interfaces;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
@@ -26,30 +28,32 @@ namespace ECommerce.Infrastructure.Identity
         private readonly ApplicationDbContext _db;
         private readonly JwtSettings _settings;
         private readonly ILogger<AuthService> _logger;
-        private readonly IEmailService _email;
         private readonly AppSettings _app;
         IGoogleTokenValidator _google;
         private const string GoogleProvider = "Google";
 
-
+        private readonly IEmailQueue _emails;
+        private readonly IAppLinks _links;
         public AuthService(
             UserManager<ApplicationUser> userManager,
             IJwtTokenGenerator jwt,
             ApplicationDbContext db,
             IOptions<JwtSettings> jwtOptions,
             IEmailService email,
-            IOptions<AppSettings> appOptions,
             ILogger<AuthService> logger,
-            IGoogleTokenValidator google)
+            IGoogleTokenValidator google,
+            IEmailQueue emails,
+            IAppLinks links)
         {
             _userManager = userManager;
             _jwt = jwt;
             _db = db;
             _settings = jwtOptions.Value;
-            _email = email;
-            _app = appOptions.Value;
+          
             _logger = logger;
             _google = google;
+            _emails = emails;
+            _links = links;
         }
         public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
         {
@@ -69,7 +73,11 @@ namespace ECommerce.Infrastructure.Identity
                     string.Join(" ", result.Errors.Select(e => e.Description)));
 
             await _userManager.AddToRoleAsync(user, Roles.Customer);
-
+            try { await QueueConfirmationEmailAsync(user); }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not queue confirmation email. UserId: {UserId}", user.Id);
+            }
             return await IssueTokensAsync(user);
         }
 
@@ -159,10 +167,11 @@ namespace ECommerce.Infrastructure.Identity
                 oldToken.ReplacedByTokenHash = newHash;
             }
 
-            await _db.SaveChangesAsync();       
+            await _db.SaveChangesAsync();
 
             return new AuthResponseDto(
-                user.Id, user.FullName, user.Email!, accessToken, expires, rawRefresh, roles.ToList());
+         user.Id, user.FullName, user.Email!, user.EmailConfirmed,
+         accessToken, expires, rawRefresh, roles.ToList());
         }
 
         private Task<int> RevokeAllAsync(Guid userId)
@@ -174,28 +183,17 @@ namespace ECommerce.Infrastructure.Identity
             if (user is null)
             {
                 _logger.LogInformation("Password reset requested for an unregistered email.");
-                return;                            
+                return;
             }
 
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var encodedToken = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(token));
+            var token = TokenCodec.Encode(await _userManager.GeneratePasswordResetTokenAsync(user));
+            var (subject, html) = EmailTemplates.ResetPassword(
+                user.FullName, _links.ResetPassword(user.Email!, token));
 
-            var link = $"{_app.FrontendBaseUrl.TrimEnd('/')}/reset-password" +
-                       $"?email={Uri.EscapeDataString(user.Email!)}&token={encodedToken}";
+            _emails.Enqueue(new EmailMessage(user.Email!, subject, html));
 
-            var body = $"""
-        <p>Hello {WebUtility.HtmlEncode(user.FullName)},</p>
-        <p>We received a request to reset your password. Click the link below to choose a new one:</p>
-        <p><a href="{link}">Reset password</a></p>
-        <p>This link expires in 1 hour. If you didn't request this, you can ignore this email.</p>
-        """;
-
-            await _email.SendAsync(user.Email!, "Reset your password", body);
-
-            _logger.LogInformation("Password reset email sent. UserId: {UserId}", user.Id);
+            _logger.LogInformation("Password reset email queued. UserId: {UserId}", user.Id);
         }
-
-
         public async Task ResetPasswordAsync(ResetPasswordDto dto)
         {
             const string invalidMessage = "Invalid or expired reset link.";
@@ -203,13 +201,9 @@ namespace ECommerce.Infrastructure.Identity
             var user = await _userManager.FindByEmailAsync(dto.Email)
                 ?? throw new BadRequestException(invalidMessage);
 
-            string token;
-            try
+            if (!TokenCodec.TryDecode(dto.Token, out var token))
             {
-                token = Encoding.UTF8.GetString(Base64Url.DecodeFromChars(dto.Token));
-            }
-            catch (FormatException)
-            {
+                _logger.LogWarning("Reset password failed: token is not valid Base64Url. UserId: {UserId}", user.Id);
                 throw new BadRequestException(invalidMessage);
             }
 
@@ -222,6 +216,13 @@ namespace ECommerce.Infrastructure.Identity
 
                 throw new BadRequestException(
                     string.Join(" ", result.Errors.Select(e => e.Description)));
+            }
+
+
+            if (!user.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;     
+                await _userManager.UpdateAsync(user);
             }
 
             await RevokeAllAsync(user.Id);
@@ -291,7 +292,50 @@ namespace ECommerce.Infrastructure.Identity
 
             return await IssueTokensAsync(user);
         }
+        public async Task ConfirmEmailAsync(ConfirmEmailDto dto)
+        {
+            const string invalid = "Invalid or expired confirmation link.";
 
+            var user = await _userManager.FindByIdAsync(dto.UserId.ToString())
+                ?? throw new BadRequestException(invalid);
+
+            if (user.EmailConfirmed)
+                return;                                         // Idempotent
+
+            if (!TokenCodec.TryDecode(dto.Token, out var token))
+                throw new BadRequestException(invalid);
+
+            var result = await _userManager.ConfirmEmailAsync(user, token);
+
+            if (!result.Succeeded)
+            {
+                _logger.LogWarning("Email confirmation failed. UserId: {UserId}, Errors: {Errors}",
+                    user.Id, string.Join(", ", result.Errors.Select(e => e.Code)));
+                throw new BadRequestException(invalid);
+            }
+
+            _logger.LogInformation("Email confirmed. UserId: {UserId}", user.Id);
+        }
+
+        public async Task ResendConfirmationAsync(Guid userId)
+        {
+            var user = await _userManager.FindByIdAsync(userId.ToString())
+                ?? throw new NotFoundException("User", userId);
+
+            if (user.EmailConfirmed)
+                throw new ConflictException("Your email is already confirmed.");
+
+            await QueueConfirmationEmailAsync(user);
+        }
+
+        private async Task QueueConfirmationEmailAsync(ApplicationUser user)
+        {
+            var token = TokenCodec.Encode(await _userManager.GenerateEmailConfirmationTokenAsync(user));
+            var (subject, html) = EmailTemplates.ConfirmEmail(
+                user.FullName, _links.ConfirmEmail(user.Id, token));
+
+            _emails.Enqueue(new EmailMessage(user.Email!, subject, html));
+        }
 
     }
 }

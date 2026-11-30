@@ -41,6 +41,11 @@ namespace ECommerce.API.Handlers
                 case BadRequestException: status = 400; message = exception.Message; break;
                 case BadHttpRequestException bad:
                     status = bad.StatusCode; message = "Invalid request."; break;
+                case EmailNotConfirmedException:
+                    status = StatusCodes.Status403Forbidden;
+                    message = exception.Message;
+                    errors = new Dictionary<string, string[]> { ["code"] = new[] { "email_not_confirmed" } };
+                    break;
                 default:
                     status = 500;
                     message = "An unexpected error occurred.";

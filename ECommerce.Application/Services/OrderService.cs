@@ -3,6 +3,7 @@ using ECommerce.Application.Common.Exceptions;
 using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Notifications;
 using ECommerce.Application.DTOs.Orders;
+using ECommerce.Application.Emails;
 using ECommerce.Application.Interfaces;
 using ECommerce.Application.Interfaces.Repositories;
 using ECommerce.Application.Mappings;
@@ -22,18 +23,27 @@ namespace ECommerce.Application.Services
         private readonly IUnitOfWork _uow;
         private readonly ILogger<OrderService> _logger;
         private readonly IAdminNotifier _notifier;
-
-        public OrderService(IUnitOfWork uow, ILogger<OrderService> logger, IAdminNotifier notifier)
+        private readonly IUserDirectory _users;
+        private readonly IEmailQueue _emails;
+        private readonly IAppLinks _links;
+        public OrderService(IUnitOfWork uow, ILogger<OrderService> logger, IAdminNotifier notifier, IUserDirectory users, IEmailQueue emails, IAppLinks links)
         {
             _uow = uow;
             _logger = logger;
             _notifier = notifier;
+            _users = users;
+            _emails = emails;
+            _links = links;
         }
 
         // ================= Checkout =================
 
         public async Task<OrderDto> CheckoutAsync(Guid userId, CheckoutDto dto)
         {
+            var contact = await _users.GetContactAsync(userId)
+    ?? throw new NotFoundException("User", userId);
+            if (!contact.EmailConfirmed)
+                throw new EmailNotConfirmedException();
             var cart = await _uow.Carts.GetByUserIdWithItemsAsync(userId);
             if (cart is null || cart.Items.Count == 0)
                 throw new BadRequestException("Your cart is empty.");
@@ -105,8 +115,9 @@ namespace ECommerce.Application.Services
 
             if (lowStock.Count > 0)
                 await _notifier.LowStockAsync(lowStock);
-
-            return order.ToDto();
+            var (confirmSubject, confirmHtml) = EmailTemplates.OrderConfirmation(
+    contact.FullName, order, _links.Order(order.Id));
+            _emails.Enqueue(new EmailMessage(contact.Email, confirmSubject, confirmHtml));
             return order.ToDto();
         }
 
@@ -132,8 +143,8 @@ namespace ECommerce.Application.Services
             await _uow.SaveChangesAsync();
 
 
-            _logger.LogInformation("Order {OrderNumber}  cancelled by user {UserId}.",order.OrderNumber, userId);
-
+            _logger.LogInformation("Order {OrderNumber}  cancelled by user {UserId}.", order.OrderNumber, userId);
+            await QueueStatusEmailAsync(order);
             return order.ToDto();
         }
 
@@ -172,7 +183,7 @@ namespace ECommerce.Application.Services
                 "Order {OrderNumber} status changed from {OldStatus} to {NewStatus}",
                 order.OrderNumber, oldStatus, order.Status);
 
-
+            await QueueStatusEmailAsync(order);
             return order.ToDto();
         }
 
@@ -217,5 +228,24 @@ namespace ECommerce.Application.Services
 
         private static string GenerateOrderNumber()
             => $"ORD-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+        private async Task QueueStatusEmailAsync(Order order)
+        {
+            try
+            {
+                var contact = await _users.GetContactAsync(order.UserId);
+                if (contact is null) return;
+
+                var (subject, html) = EmailTemplates.OrderStatusChanged(
+                    contact.FullName, order, _links.Order(order.Id));
+
+                _emails.Enqueue(new EmailMessage(contact.Email, subject, html));
+            }
+            catch (Exception ex)
+            {
+
+                _logger.LogWarning(ex, "Could not queue order status email. OrderId: {OrderId}", order.Id);
+            }
+        }
+    
     }
 }
