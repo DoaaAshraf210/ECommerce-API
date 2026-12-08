@@ -20,6 +20,7 @@ namespace ECommerce.Infrastructure.Repositories
         public IOrderRepository Orders { get; }
         public IAddressRepository Addresses { get; }
         public IWishlistRepository Wishlist { get; }
+        public IReviewRepository Reviews { get; }
         public UnitOfWork(ApplicationDbContext context,
         IProductRepository products,
         ICategoryRepository categories,
@@ -27,7 +28,8 @@ namespace ECommerce.Infrastructure.Repositories
         ICartRepository carts,
         IOrderRepository orders,
         IAddressRepository addresses,
-        IWishlistRepository wishlistItems)
+        IWishlistRepository wishlistItems,
+        IReviewRepository reviews)
         {
             _context = context;
             Products = products;
@@ -37,6 +39,7 @@ namespace ECommerce.Infrastructure.Repositories
             Orders = orders;
             Addresses = addresses;
             Wishlist = wishlistItems;
+            Reviews = reviews;
         }
 
 

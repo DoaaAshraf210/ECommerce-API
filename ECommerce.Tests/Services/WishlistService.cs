@@ -1,4 +1,5 @@
 ﻿using ECommerce.Application.Common.Exceptions;
+using ECommerce.Application.Common.Models;
 using ECommerce.Application.Interfaces.Repositories;
 using ECommerce.Application.Services;
 using ECommerce.Domain.Entities;
@@ -12,6 +13,8 @@ public class WishlistServiceTests
     private readonly Mock<IUnitOfWork> _uow = new();
     private readonly Mock<IWishlistRepository> _wishlist = new();
     private readonly Mock<IProductRepository> _products = new();
+    private readonly Mock<IReviewRepository> _reviews = new();
+
     private readonly WishlistService _sut;
 
     private static readonly Guid UserId = Guid.NewGuid();
@@ -20,7 +23,9 @@ public class WishlistServiceTests
     {
         _uow.Setup(u => u.Wishlist).Returns(_wishlist.Object);
         _uow.Setup(u => u.Products).Returns(_products.Object);
-
+        _uow.Setup(u => u.Reviews).Returns(_reviews.Object);
+        _reviews.Setup(r => r.GetStatsAsync(It.IsAny<List<int>>()))
+                .ReturnsAsync(new Dictionary<int, RatingStats>());
         _sut = new WishlistService(_uow.Object);
     }
 

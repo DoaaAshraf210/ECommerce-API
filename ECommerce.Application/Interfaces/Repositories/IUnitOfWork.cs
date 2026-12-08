@@ -13,6 +13,7 @@ namespace ECommerce.Application.Interfaces.Repositories
         IOrderRepository Orders { get; }
         IAddressRepository Addresses { get; }
         IWishlistRepository Wishlist { get; }
+        IReviewRepository Reviews { get; }
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

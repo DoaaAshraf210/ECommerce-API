@@ -16,7 +16,8 @@ namespace ECommerce.Application.DTOs.Products
         string CategoryName,
         int BrandId,
         string BrandName,
-        List<string> ImageUrls);
+        List<string> ImageUrls,
+    double AverageRating = 0, int ReviewCount = 0);
 
     public record CreateProductDto(
         string Name,
@@ -52,6 +53,5 @@ namespace ECommerce.Application.DTOs.Products
     }
 
 
-    public enum ProductSort { Newest = 0, PriceAsc = 1, PriceDesc = 2, NameAsc = 3 }
-
+    public enum ProductSort { Newest = 0, PriceAsc = 1, PriceDesc = 2, NameAsc = 3, TopRated = 4 }
 }

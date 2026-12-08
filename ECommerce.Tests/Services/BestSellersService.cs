@@ -1,4 +1,5 @@
 ﻿using ECommerce.Application.Common.Caching;
+using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Products;
 using ECommerce.Application.Interfaces;
 using ECommerce.Application.Interfaces.Repositories;
@@ -19,6 +20,10 @@ public class ProductServiceBestSellersTests
         var cache = new Mock<ICacheService>();
 
         uow.Setup(u => u.Products).Returns(products.Object);
+        var reviews = new Mock<IReviewRepository>();
+        uow.Setup(u => u.Reviews).Returns(reviews.Object);
+        reviews.Setup(r => r.GetStatsAsync(It.IsAny<List<int>>()))
+               .ReturnsAsync(new Dictionary<int, RatingStats>());
 
         cache.Setup(c => c.GetOrCreateAsync(
                 It.IsAny<string>(),

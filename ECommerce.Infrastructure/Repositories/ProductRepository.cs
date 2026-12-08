@@ -14,9 +14,9 @@ namespace ECommerce.Infrastructure.Repositories
 {
     public class ProductRepository : GenericRepository<Product>, IProductRepository
     {
-        public ProductRepository(ApplicationDbContext context):base(context)
+        public ProductRepository(ApplicationDbContext context) : base(context)
         {
-            
+
         }
         public async Task<Product?> GetByIdWithDetailsAsync(int id)
         => await _set
@@ -53,6 +53,12 @@ namespace ECommerce.Infrastructure.Repositories
                 ProductSort.PriceAsc => query.OrderBy(p => p.Price).ThenBy(p => p.Id),
                 ProductSort.PriceDesc => query.OrderByDescending(p => p.Price).ThenBy(p => p.Id),
                 ProductSort.NameAsc => query.OrderBy(p => p.Name).ThenBy(p => p.Id),
+                ProductSort.TopRated => query
+       .OrderByDescending(p => _context.Set<Review>()
+           .Where(r => r.ProductId == p.Id && !r.IsHidden)
+           .Average(r => (double?)r.Rating) ?? 0)
+       .ThenByDescending(p => _context.Set<Review>().Count(r => r.ProductId == p.Id && !r.IsHidden))
+       .ThenBy(p => p.Id),
                 _ => query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
             };
 
@@ -96,7 +102,7 @@ namespace ECommerce.Infrastructure.Repositories
                 .Where(byId.ContainsKey)
                 .Select(id => byId[id])
                 .Take(take)
-                .ToList();                                  
+                .ToList();
         }
     }
 }

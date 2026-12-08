@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.DTOs.Products;
+﻿using ECommerce.Application.Common.Models;
+using ECommerce.Application.DTOs.Products;
 using ECommerce.Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -46,5 +47,9 @@ namespace ECommerce.Application.Mappings
             p.CategoryId = dto.CategoryId;
             p.BrandId = dto.BrandId;
         }
+        public static ProductDto WithRating(this ProductDto dto, IReadOnlyDictionary<int, RatingStats> stats)
+             => stats.TryGetValue(dto.Id, out var s)
+        ? dto with { AverageRating = s.Average, ReviewCount = s.Count }
+        : dto;
     }
 }

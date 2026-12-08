@@ -87,7 +87,7 @@ namespace ECommerce.Infrastructure
                 services.AddStackExchangeRedisCache(options =>
                 {
                     options.Configuration = redis;
-                    options.InstanceName = "ecommerce:v1:";
+                    options.InstanceName = "ecommerce:v2:";
                 });
             }
 
@@ -110,6 +110,7 @@ namespace ECommerce.Infrastructure
             services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
             services.AddHostedService<EmailSenderService>();
             services.AddScoped<IWishlistRepository, WishlistRepository>();
+            services.AddScoped<IReviewRepository, ReviewRepository>();
             return services;
         }
     }

@@ -357,7 +357,7 @@ namespace ECommerce.Tests.Services
             await Assert.ThrowsAsync<EmailNotConfirmedException>(
                 () => _sut.CheckoutAsync(userId, ValidCheckout()));
 
-            _uow.Verify(u => u.SaveChangesAsync(), Times.Never);
+            _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

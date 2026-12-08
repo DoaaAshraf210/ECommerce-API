@@ -18,9 +18,14 @@ namespace ECommerce.Application.Services
         public WishlistService(IUnitOfWork uow) => _uow = uow;
 
         public async Task<List<ProductDto>> GetAsync(Guid userId)
-            => (await _uow.Wishlist.GetByUserWithProductsAsync(userId))
-                .Select(w => w.Product.ToDto()).ToList();
+        {
+            var items = await _uow.Wishlist.GetByUserWithProductsAsync(userId);
 
+            var stats = await _uow.Reviews.GetStatsAsync(
+                items.Select(w => w.ProductId).ToList());
+
+            return items.Select(w => w.Product.ToDto().WithRating(stats)).ToList();
+        }
         public Task<List<int>> GetIdsAsync(Guid userId) => _uow.Wishlist.GetProductIdsAsync(userId);
 
         public async Task AddAsync(Guid userId, int productId)

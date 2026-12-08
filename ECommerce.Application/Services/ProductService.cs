@@ -15,6 +15,7 @@ namespace ECommerce.Application.Services
     {
         private readonly IUnitOfWork _uow;
         private readonly ICacheService _cache;
+
         public ProductService(IUnitOfWork uow, ICacheService cache)
         {
             _uow = uow;
@@ -41,7 +42,9 @@ namespace ECommerce.Application.Services
                 async ct =>
                 {
                     var result = await _uow.Products.GetPagedAsync(filter);
-                    var items = result.Items.Select(p => p.ToDto()).ToList();
+                    var stats = await _uow.Reviews.GetStatsAsync(result.Items.Select(p => p.Id).ToList());
+                    var items = result.Items.Select(p => p.ToDto().WithRating(stats)).ToList();
+
                     return new PagedResult<ProductDto>(items, result.TotalCount, filter.PageNumber, filter.PageSize);
                 },
                 expiration: TimeSpan.FromMinutes(2),
@@ -55,7 +58,8 @@ namespace ECommerce.Application.Services
                 {
                     var product = await _uow.Products.GetByIdWithDetailsAsync(id)
                         ?? throw new NotFoundException("Product", id);
-                    return product.ToDto();
+                    var stats = await _uow.Reviews.GetStatsAsync(new List<int> { id });
+                    return product.ToDto().WithRating(stats);
                 },
                 expiration: TimeSpan.FromMinutes(5),
                 tags: new[] { CacheTags.Products });
@@ -125,7 +129,8 @@ namespace ECommerce.Application.Services
                 async ct =>
                 {
                     var products = await _uow.Products.GetBestSellersAsync(days, take);
-                    return products.Select(p => p.ToDto()).ToList();
+                    var stats = await _uow.Reviews.GetStatsAsync(products.Select(p => p.Id).ToList());
+                    return products.Select(p => p.ToDto().WithRating(stats)).ToList();
                 },
                 expiration: TimeSpan.FromMinutes(10),
                 tags: new[] { CacheTags.Products });
