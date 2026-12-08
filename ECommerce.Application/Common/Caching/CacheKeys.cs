@@ -28,5 +28,5 @@ public static class CacheKeys
     public static string DashboardSales(int days) => $"dashboard:sales:{days}";
     public static string DashboardTopProducts(int days, int take) => $"dashboard:top:{days}:{take}";
     public static string DashboardLowStock(int threshold, int take) => $"dashboard:lowstock:{threshold}:{take}";
-
+    public static string BestSellers(int days, int take) => $"products:best:{days}:{take}";
 }

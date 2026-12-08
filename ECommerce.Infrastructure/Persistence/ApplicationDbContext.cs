@@ -24,6 +24,7 @@ namespace ECommerce.Infrastructure.Persistence
         public DbSet<Order> Orders => Set<Order>();
         public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         public DbSet<Address> Addresses => Set<Address>();
+        public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

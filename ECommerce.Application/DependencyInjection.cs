@@ -23,6 +23,8 @@ namespace ECommerce.Application
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IProductImageService, ProductImageService>();
             services.AddScoped<IAddressService, AddressService>();
+            services.AddScoped<IAddressService, AddressService>();
+            services.AddScoped<IWishlistService, WishlistService>();
 
             return services;
         }

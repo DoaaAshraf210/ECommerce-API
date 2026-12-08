@@ -19,6 +19,13 @@ namespace ECommerce.API.Controllers
         public async Task<ActionResult<PagedResult<ProductDto>>> GetAll([FromQuery] ProductQueryParams query)
      => Ok(await _service.GetPagedAsync(query, User.IsInRole(Roles.Admin)));
 
+
+        [HttpGet("best-sellers")]
+        public async Task<ActionResult<List<ProductDto>>> BestSellers(
+    [FromQuery] int days = 30, [FromQuery] int take = 8)
+    => Ok(await _service.GetBestSellersAsync(days, take));
+
+
         [HttpGet("{id:int}")]
         public async Task<ActionResult<ProductDto>> GetById(int id)
             => Ok(await _service.GetByIdAsync(id, User.IsInRole(Roles.Admin)));

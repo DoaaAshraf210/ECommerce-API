@@ -2,6 +2,7 @@
 using ECommerce.Application.DTOs.Products;
 using ECommerce.Application.Interfaces.Repositories;
 using ECommerce.Domain.Entities;
+using ECommerce.Domain.Enums;
 using ECommerce.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -66,5 +67,36 @@ namespace ECommerce.Infrastructure.Repositories
         => await _set.AnyAsync(p => p.Sku == sku && (excludeId == null || p.Id != excludeId));
         public async Task<List<Product>> GetByIdsAsync(IReadOnlyCollection<int> ids)
           => await _set.Where(p => ids.Contains(p.Id)).ToListAsync();
+
+
+        public async Task<List<Product>> GetBestSellersAsync(int days, int take)
+        {
+            var since = DateTime.UtcNow.AddDays(-days);
+            var statuses = new[] { OrderStatus.Paid, OrderStatus.Shipped, OrderStatus.Delivered };
+
+            var topIds = await _context.Orders.AsNoTracking()
+                .Where(o => o.CreatedAt >= since && statuses.Contains(o.Status))
+                .SelectMany(o => o.Items)
+                .GroupBy(i => i.ProductId)
+                .Select(g => new { ProductId = g.Key, Qty = g.Sum(i => i.Quantity) })
+                .OrderByDescending(x => x.Qty).ThenBy(x => x.ProductId)
+                .Take(take * 3)
+                .Select(x => x.ProductId)
+                .ToListAsync();
+
+            var products = await _set.AsNoTracking()
+                .Include(p => p.Category).Include(p => p.Brand).Include(p => p.Images)
+                .Where(p => topIds.Contains(p.Id) && p.IsActive)
+                .AsSplitQuery()
+                .ToListAsync();
+
+            var byId = products.ToDictionary(p => p.Id);
+
+            return topIds
+                .Where(byId.ContainsKey)
+                .Select(id => byId[id])
+                .Take(take)
+                .ToList();                                  
+        }
     }
 }

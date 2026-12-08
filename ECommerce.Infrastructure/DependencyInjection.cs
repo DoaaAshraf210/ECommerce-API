@@ -108,7 +108,8 @@ namespace ECommerce.Infrastructure
             services.AddSingleton<IAppLinks, AppLinks>();
             services.AddSingleton<EmailQueue>();
             services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
-            services.AddHostedService<EmailSenderService>(); 
+            services.AddHostedService<EmailSenderService>();
+            services.AddScoped<IWishlistRepository, WishlistRepository>();
             return services;
         }
     }

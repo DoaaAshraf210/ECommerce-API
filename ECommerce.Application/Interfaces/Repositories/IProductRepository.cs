@@ -17,7 +17,7 @@ namespace ECommerce.Application.Interfaces.Repositories
 
         Task<List<Product>> GetByIdsAsync(IReadOnlyCollection<int> ids);
 
-
+        Task<List<Product>> GetBestSellersAsync(int days, int take);
 
 
 

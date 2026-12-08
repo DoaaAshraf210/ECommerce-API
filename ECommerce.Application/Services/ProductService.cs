@@ -115,5 +115,20 @@ namespace ECommerce.Application.Services
                 throw new NotFoundException("Brand", brandId);
 
         }
+        public Task<List<ProductDto>> GetBestSellersAsync(int days = 30, int take = 8)
+        {
+            days = Math.Clamp(days, 1, 365);
+            take = Math.Clamp(take, 1, 20);
+
+            return _cache.GetOrCreateAsync(
+                CacheKeys.BestSellers(days, take),
+                async ct =>
+                {
+                    var products = await _uow.Products.GetBestSellersAsync(days, take);
+                    return products.Select(p => p.ToDto()).ToList();
+                },
+                expiration: TimeSpan.FromMinutes(10),
+                tags: new[] { CacheTags.Products });
+        }
     }
 }

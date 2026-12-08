@@ -13,6 +13,6 @@ namespace ECommerce.Application.Services
         Task<ProductDto> CreateAsync(CreateProductDto dto);
         Task UpdateAsync(int id, UpdateProductDto dto);
         Task DeleteAsync(int id);
-      
+        Task<List<ProductDto>> GetBestSellersAsync(int days = 30, int take = 8);
     }
 }
