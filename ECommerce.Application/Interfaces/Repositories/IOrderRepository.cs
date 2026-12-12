@@ -13,5 +13,9 @@ namespace ECommerce.Application.Interfaces.Repositories
 
         Task<PagedResult<Order>> GetPagedAsync(
             int pageNumber, int pageSize, Guid? userId, OrderStatus? status);
+        Task<Order?> GetForPaymentAsync(int id);                                      
+        Task<List<int>> GetStaleUnpaidCardOrderIdsAsync(DateTime beforeUtc, int take);
+        Task<List<OrderStatusHistory>> GetHistoryAsync(int orderId);
+        Task<List<OrderExportRow>> GetForExportAsync(OrderStatus? status, DateTime fromUtc, DateTime toUtc, int take);
     }
 }

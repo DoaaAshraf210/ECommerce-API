@@ -40,5 +40,42 @@ namespace ECommerce.Infrastructure.Repositories
             return new PagedResult<Order>(items, totalCount, pageNumber, pageSize);
 
         }
+        public Task<Order?> GetForPaymentAsync(int id)
+    => _set.Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id);
+
+        public Task<List<int>> GetStaleUnpaidCardOrderIdsAsync(DateTime beforeUtc, int take)
+            => _set.AsNoTracking()
+                .Where(o => o.PaymentMethod == PaymentMethod.Card
+                            && o.Status == OrderStatus.Pending
+                            && o.PaymentStatus != PaymentStatus.Paid
+                            && o.CreatedAt < beforeUtc)
+                .OrderBy(o => o.Id).Select(o => o.Id).Take(take)
+                .ToListAsync();
+
+
+        public Task<List<OrderStatusHistory>> GetHistoryAsync(int orderId)
+    => _context.Set<OrderStatusHistory>().AsNoTracking()
+        .Where(h => h.OrderId == orderId)
+        .OrderBy(h => h.ChangedAtUtc).ThenBy(h => h.Id)
+        .ToListAsync();
+
+        public Task<List<OrderExportRow>> GetForExportAsync(
+    OrderStatus? status, DateTime fromUtc, DateTime toUtc, int take)
+        {
+            var query = _set.AsNoTracking().Where(o => o.CreatedAt >= fromUtc && o.CreatedAt < toUtc);
+
+            if (status.HasValue)
+                query = query.Where(o => o.Status == status.Value);
+
+            return query
+                .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
+                .Take(take)
+                .Select(o => new OrderExportRow(
+                    o.OrderNumber, o.CreatedAt, o.Status, o.PaymentMethod, o.PaymentStatus,
+                    o.Items.Sum(i => i.Quantity), o.TotalAmount,
+                    o.ShippingAddress.FullName, o.ShippingAddress.Phone, o.ShippingAddress.City,
+                    o.ShippingAddress.Street, o.ShippingAddress.PostalCode))
+                .ToListAsync();
+        }
     }
 }

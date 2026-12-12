@@ -1,9 +1,13 @@
 ﻿using ECommerce.Application.Interfaces;
 using ECommerce.Application.Interfaces.Repositories;
+using ECommerce.Application.Payments;
 using ECommerce.Application.Services;
+using ECommerce.Infrastructure.Caching;
 using ECommerce.Infrastructure.Caching;
 using ECommerce.Infrastructure.Email;
 using ECommerce.Infrastructure.Identity;
+using ECommerce.Infrastructure.Payments;
+using ECommerce.Infrastructure.Persistence;
 using ECommerce.Infrastructure.Persistence;
 using ECommerce.Infrastructure.Queries;
 using ECommerce.Infrastructure.Repositories;
@@ -12,8 +16,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ECommerce.Infrastructure.Caching;
-using ECommerce.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
@@ -111,6 +113,19 @@ namespace ECommerce.Infrastructure
             services.AddHostedService<EmailSenderService>();
             services.AddScoped<IWishlistRepository, WishlistRepository>();
             services.AddScoped<IReviewRepository, ReviewRepository>();
+            services.AddScoped<IPaymentRepository, PaymentRepository>();
+
+            if (!string.IsNullOrWhiteSpace(configuration["Stripe:SecretKey"]))
+            {
+                services.Configure<StripeSettings>(configuration.GetSection("Stripe"));
+                services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
+            }
+            else
+            {
+                services.AddSingleton<IPaymentGateway, DisabledPaymentGateway>();
+            }
+
+            services.AddHostedService<PaymentReconciliationService>();
             return services;
         }
     }

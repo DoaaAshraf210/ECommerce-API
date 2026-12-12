@@ -27,10 +27,10 @@ namespace ECommerce.Application.Mappings
         public static OrderDto ToDto(this Order o) => new(
             o.Id, o.OrderNumber, o.Status.ToString(), o.TotalAmount, o.CreatedAt,
             o.ShippingAddress.ToDto(),
-            o.Items.Select(i => i.ToDto()).ToList());
+            o.Items.Select(i => i.ToDto()).ToList(), o.PaymentMethod.ToString(), o.PaymentStatus.ToString());
 
         public static OrderSummaryDto ToSummaryDto(this Order o) => new(
             o.Id, o.OrderNumber, o.Status.ToString(), o.TotalAmount,
-            o.Items.Sum(i => i.Quantity), o.CreatedAt);
+            o.Items.Sum(i => i.Quantity), o.CreatedAt, o.PaymentMethod.ToString(), o.PaymentStatus.ToString());
     }
 }

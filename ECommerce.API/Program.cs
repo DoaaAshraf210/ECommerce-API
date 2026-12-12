@@ -152,7 +152,8 @@ namespace ECommerce.API
                         policy.WithOrigins(allowedOrigins)
                               .AllowAnyHeader()
                               .AllowAnyMethod()
-                              .AllowCredentials();
+                              .AllowCredentials()
+                              .WithExposedHeaders("Content-Disposition", "Retry-After");
                     }
                 });
             });
@@ -198,6 +199,15 @@ namespace ECommerce.API
             });
 
             var app = builder.Build();
+            var stripeKey = app.Configuration["Stripe:SecretKey"];
+            if (!string.IsNullOrWhiteSpace(stripeKey))
+            {
+                if (string.IsNullOrWhiteSpace(app.Configuration["Stripe:WebhookSecret"]))
+                    throw new InvalidOperationException("Stripe:WebhookSecret is required when Stripe:SecretKey is set.");
+
+                if (app.Environment.IsDevelopment() && stripeKey.Contains("_live_"))
+                    throw new InvalidOperationException("Refusing to run in Development with a LIVE Stripe key.");
+            }
             if (!app.Environment.IsDevelopment()
               && string.IsNullOrWhiteSpace(app.Configuration["Email:Host"]))
             {

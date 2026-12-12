@@ -26,6 +26,8 @@ namespace ECommerce.Infrastructure.Persistence
         public DbSet<Address> Addresses => Set<Address>();
         public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
         public DbSet<Review> Reviews => Set<Review>();
+        public DbSet<Payment> Payments => Set<Payment>();
+        public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);

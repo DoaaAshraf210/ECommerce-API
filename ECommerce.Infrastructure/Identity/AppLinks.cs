@@ -18,7 +18,11 @@ namespace ECommerce.Infrastructure.Identity
 
         public string ResetPassword(string email, string token)
             => $"{_baseUrl}/reset-password?email={Uri.EscapeDataString(email)}&token={token}";
+        public string PaymentSuccess(int orderId)
+            => $"{_baseUrl}/payment/success?orderId={orderId}";
 
+        public string PaymentCancelled(int orderId)
+            => $"{_baseUrl}/payment/cancelled?orderId={orderId}";
         public string Order(int orderId) => $"{_baseUrl}/orders/{orderId}";
     }
 }

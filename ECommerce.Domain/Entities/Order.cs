@@ -15,6 +15,8 @@ namespace ECommerce.Domain.Entities
         public decimal TotalAmount { get; set; }
         public ShippingAddress ShippingAddress { get; set; } = null!;
         public List<OrderItem> Items { get; set; } = new();
+        public PaymentMethod PaymentMethod { get; set; } = PaymentMethod.CashOnDelivery;
+        public PaymentStatus PaymentStatus { get; set; } = PaymentStatus.NotRequired;
         public bool CanTransitionTo(OrderStatus next) => (Status, next) switch
         {
             (OrderStatus.Pending, OrderStatus.Paid) => true,
@@ -24,6 +26,13 @@ namespace ECommerce.Domain.Entities
             (OrderStatus.Shipped, OrderStatus.Delivered) => true,
             _ => false
         };
+        public ICollection<OrderStatusHistory> History { get; set; } = new List<OrderStatusHistory>();
+
+        public void ChangeStatus(OrderStatus next, OrderActor actor, string? note = null)
+        {
+            Status = next;
+            History.Add(new OrderStatusHistory { Status = next, Actor = actor, Note = note });
+        }
     }
 
   }

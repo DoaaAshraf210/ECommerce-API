@@ -25,8 +25,12 @@ public class EmailSenderService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        
         await foreach (var message in _queue.Reader.ReadAllAsync(stoppingToken))
+        {
             await SendWithRetryAsync(message, stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(1.2), stoppingToken);   
+        }
     }
 
     private async Task SendWithRetryAsync(EmailMessage message, CancellationToken ct)

@@ -14,6 +14,7 @@ namespace ECommerce.Application.Interfaces.Repositories
         IAddressRepository Addresses { get; }
         IWishlistRepository Wishlist { get; }
         IReviewRepository Reviews { get; }
+        IPaymentRepository Payments { get; }
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     }
 }

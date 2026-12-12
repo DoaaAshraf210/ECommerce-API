@@ -18,5 +18,7 @@ namespace ECommerce.Infrastructure.Identity
                 .Where(u => u.Id == userId)
                 .Select(u => new UserContact(u.Id, u.FullName, u.Email ?? "", u.EmailConfirmed))
                 .FirstOrDefaultAsync(ct);
+
+      
     }
 }

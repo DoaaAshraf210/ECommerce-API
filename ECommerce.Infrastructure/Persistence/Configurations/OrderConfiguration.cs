@@ -1,4 +1,5 @@
 ﻿using ECommerce.Domain.Entities;
+using ECommerce.Domain.Enums;
 using ECommerce.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,7 +19,9 @@ namespace ECommerce.Infrastructure.Persistence.Configurations
             builder.HasIndex(o => o.OrderNumber).IsUnique();
 
             builder.Property(o => o.TotalAmount).HasPrecision(18, 2);
-
+            builder.Property(o => o.PaymentMethod)
+                   .HasDefaultValue(PaymentMethod.CashOnDelivery)
+                   .HasSentinel((PaymentMethod)0);
             builder.OwnsOne(o => o.ShippingAddress, a =>
             {
                 a.Property(x => x.FullName).IsRequired().HasMaxLength(100);

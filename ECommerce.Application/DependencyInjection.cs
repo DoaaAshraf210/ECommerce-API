@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.Services;
+﻿using ECommerce.Application.Interfaces;
+using ECommerce.Application.Services;
 using ECommerce.Application.Validators.Brands;
 using ECommerce.Application.Validators.Categories;
 using ECommerce.Application.Validators.Products;
@@ -26,7 +27,8 @@ namespace ECommerce.Application
             services.AddScoped<IAddressService, AddressService>();
             services.AddScoped<IWishlistService, WishlistService>();
             services.AddScoped<IReviewService, ReviewService>();
-
+            services.AddScoped<IPaymentService, PaymentService>();
+            services.AddScoped<IOrderExportService, OrderExportService>();
             return services;
         }
     }

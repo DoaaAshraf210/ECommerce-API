@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.Common.Constants;
+﻿using ECommerce.Application.Common;
+using ECommerce.Application.Common.Constants;
 using ECommerce.Application.Common.Exceptions;
 using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Notifications;
@@ -26,7 +27,8 @@ namespace ECommerce.Application.Services
         private readonly IUserDirectory _users;
         private readonly IEmailQueue _emails;
         private readonly IAppLinks _links;
-        public OrderService(IUnitOfWork uow, ILogger<OrderService> logger, IAdminNotifier notifier, IUserDirectory users, IEmailQueue emails, IAppLinks links)
+        private readonly IPaymentService _payments;
+        public OrderService(IUnitOfWork uow, ILogger<OrderService> logger, IAdminNotifier notifier, IUserDirectory users, IEmailQueue emails, IAppLinks links, IPaymentService payments)
         {
             _uow = uow;
             _logger = logger;
@@ -34,6 +36,7 @@ namespace ECommerce.Application.Services
             _users = users;
             _emails = emails;
             _links = links;
+            _payments = payments;
         }
 
         // ================= Checkout =================
@@ -44,6 +47,10 @@ namespace ECommerce.Application.Services
     ?? throw new NotFoundException("User", userId);
             if (!contact.EmailConfirmed)
                 throw new EmailNotConfirmedException();
+
+            if (dto.PaymentMethod == PaymentMethod.Card && !_payments.CardPaymentsEnabled)
+                throw new BadRequestException("Card payments are not available right now.");
+
             var cart = await _uow.Carts.GetByUserIdWithItemsAsync(userId);
             if (cart is null || cart.Items.Count == 0)
                 throw new BadRequestException("Your cart is empty.");
@@ -64,8 +71,13 @@ namespace ECommerce.Application.Services
             {
                 OrderNumber = GenerateOrderNumber(),
                 UserId = userId,
-                ShippingAddress = shipping
+                ShippingAddress = shipping,
+                PaymentMethod = dto.PaymentMethod,
+                PaymentStatus = dto.PaymentMethod == PaymentMethod.Card
+        ? PaymentStatus.Pending
+        : PaymentStatus.NotRequired
             };
+            order.ChangeStatus(OrderStatus.Pending, OrderActor.Customer, "Order placed");
 
             var affectedProducts = cart.Items.Select(i => i.Product).ToList();
             foreach (var item in cart.Items)
@@ -129,7 +141,7 @@ namespace ECommerce.Application.Services
         public async Task<OrderDto> GetMyOrderAsync(Guid userId, int orderId)
         {
             var order = await GetOwnedOrderAsync(userId, orderId);
-            return order.ToDto();
+            return await WithTimelineAsync(order.ToDto());
         }
 
         public async Task<OrderDto> CancelMyOrderAsync(Guid userId, int orderId)
@@ -139,9 +151,11 @@ namespace ECommerce.Application.Services
             if (order.Status != OrderStatus.Pending)
                 throw new ConflictException("Only pending orders can be cancelled.");
 
-            await CancelAndRestoreStockAsync(order);
-            await _uow.SaveChangesAsync();
+            await OrderStockRestorer.RestoreAsync(_uow, order);
+            await _payments.CancelPendingPaymentsAsync(order);
+            order.ChangeStatus(OrderStatus.Cancelled, OrderActor.Customer, "Cancelled by customer");
 
+            await _uow.SaveChangesAsync();
 
             _logger.LogInformation("Order {OrderNumber}  cancelled by user {UserId}.", order.OrderNumber, userId);
             await QueueStatusEmailAsync(order);
@@ -158,7 +172,7 @@ namespace ECommerce.Application.Services
             var order = await _uow.Orders.GetByIdWithItemsAsync(orderId)
                 ?? throw new NotFoundException("Order", orderId);
 
-            return order.ToDto();
+            return await WithTimelineAsync(order.ToDto());
         }
 
         public async Task<OrderDto> UpdateStatusAsync(int orderId, UpdateOrderStatusDto dto)
@@ -166,16 +180,34 @@ namespace ECommerce.Application.Services
             var order = await _uow.Orders.GetByIdWithItemsAsync(orderId)
                 ?? throw new NotFoundException("Order", orderId);
 
+            
             if (!order.CanTransitionTo(dto.Status))
                 throw new ConflictException(
                     $"Cannot change order status from '{order.Status}' to '{dto.Status}'.");
 
+            if (order.PaymentMethod == PaymentMethod.Card)
+            {
+                if (dto.Status == OrderStatus.Paid && order.PaymentStatus != PaymentStatus.Paid)
+                    throw new ConflictException("Card orders become Paid automatically once the payment is confirmed.");
+
+                if (dto.Status == OrderStatus.Cancelled)
+                {
+                    if (order.PaymentStatus == PaymentStatus.Paid)
+                        await _payments.RefundAsync(order);
+                    else
+                        await _payments.CancelPendingPaymentsAsync(order);
+                }
+            }
             var oldStatus = order.Status;
 
             if (dto.Status == OrderStatus.Cancelled)
-                await CancelAndRestoreStockAsync(order);
-            else
-                order.Status = dto.Status;
+                await OrderStockRestorer.RestoreAsync(_uow, order);
+
+            var note = dto.Status == OrderStatus.Cancelled && order.PaymentStatus == PaymentStatus.Refunded
+                ? "Cancelled and the payment was refunded"
+                : null;
+
+            order.ChangeStatus(dto.Status, OrderActor.Admin, note);
 
             await _uow.SaveChangesAsync();
 
@@ -185,6 +217,17 @@ namespace ECommerce.Application.Services
 
             await QueueStatusEmailAsync(order);
             return order.ToDto();
+        }
+        private async Task<OrderDto> WithTimelineAsync(OrderDto dto)
+        {
+            var history = await _uow.Orders.GetHistoryAsync(dto.Id);
+
+            return dto with
+            {
+                Timeline = history
+                    .Select(h => new OrderTimelineEntryDto(h.Status.ToString(), h.Actor.ToString(), h.Note, h.ChangedAtUtc))
+                    .ToList()
+            };
         }
 
         // ================= helpers =================
@@ -213,16 +256,7 @@ namespace ECommerce.Application.Services
 
         private async Task CancelAndRestoreStockAsync(Order order)
         {
-            var ids = order.Items.Select(i => i.ProductId).ToList();
-            var products = await _uow.Products.GetByIdsAsync(ids);
-
-            foreach (var item in order.Items)
-            {
-                var product = products.FirstOrDefault(p => p.Id == item.ProductId);
-                if (product is not null)
-                    product.StockQuantity += item.Quantity;
-            }
-
+            await OrderStockRestorer.RestoreAsync(_uow, order);
             order.Status = OrderStatus.Cancelled;
         }
 

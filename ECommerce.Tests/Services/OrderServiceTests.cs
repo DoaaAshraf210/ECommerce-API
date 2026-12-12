@@ -28,6 +28,7 @@ namespace ECommerce.Tests.Services
         private readonly Mock<IUserDirectory> _users = new();
         private readonly Mock<IEmailQueue> _emails = new();
         private readonly Mock<IAppLinks> _links = new();
+        private readonly Mock<IPaymentService> _payments = new();
 
         private readonly Mock<IAdminNotifier> _notifier = new();
 
@@ -43,13 +44,14 @@ namespace ECommerce.Tests.Services
                   .ReturnsAsync((Guid id, CancellationToken _) =>
                       new UserContact(id, "Doaa", "doaa@test.com", true));
             _links.Setup(l => l.Order(It.IsAny<int>())).Returns("https://shop.test/orders/1");
-
+            _payments.Setup(p => p.CardPaymentsEnabled).Returns(true);
             _sut = new OrderService(_uow.Object,
                 new NullLogger<OrderService>(),
                 _notifier.Object,
                 _users.Object,
                 _emails.Object,
-                _links.Object);
+                _links.Object,
+                _payments.Object);
 
 
 

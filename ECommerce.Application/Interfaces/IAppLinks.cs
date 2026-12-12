@@ -6,9 +6,13 @@ using System.Text;
 namespace ECommerce.Application.Interfaces
 {
 
-    public interface IUserDirectory
+    public interface IAppLinks
     {
-        Task<UserContact?> GetContactAsync(Guid userId, CancellationToken ct = default);
+        string ConfirmEmail(Guid userId, string token);
+        string ResetPassword(string email, string token);
+        string Order(int orderId);
+        string PaymentSuccess(int orderId);
+        string PaymentCancelled(int orderId);
     }
 
 }
