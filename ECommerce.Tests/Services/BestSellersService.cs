@@ -18,6 +18,7 @@ public class ProductServiceBestSellersTests
         var uow = new Mock<IUnitOfWork>();
         var products = new Mock<IProductRepository>();
         var cache = new Mock<ICacheService>();
+        var logger = new Mock<Microsoft.Extensions.Logging.ILogger<ProductService>>();
 
         uow.Setup(u => u.Products).Returns(products.Object);
         var reviews = new Mock<IReviewRepository>();
@@ -37,7 +38,7 @@ public class ProductServiceBestSellersTests
         products.Setup(p => p.GetBestSellersAsync(365, 20))
             .ReturnsAsync(new List<Product>());
 
-        var sut = new ProductService(uow.Object, cache.Object);
+        var sut = new ProductService(uow.Object, cache.Object, logger.Object);
 
         await sut.GetBestSellersAsync(days: 9999, take: 500);
 

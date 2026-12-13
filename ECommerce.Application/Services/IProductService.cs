@@ -1,4 +1,6 @@
-﻿using ECommerce.Application.Common.Models;
+﻿using ECommerce.Application.Common.Caching;
+using ECommerce.Application.Common.Exceptions;
+using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Products;
 using System;
 using System.Collections.Generic;
@@ -14,5 +16,6 @@ namespace ECommerce.Application.Services
         Task UpdateAsync(int id, UpdateProductDto dto);
         Task DeleteAsync(int id);
         Task<List<ProductDto>> GetBestSellersAsync(int days = 30, int take = 8);
+        Task<StockAdjustmentResultDto> AdjustStockAsync(Guid adminId, int id, AdjustStockDto dto);
     }
 }

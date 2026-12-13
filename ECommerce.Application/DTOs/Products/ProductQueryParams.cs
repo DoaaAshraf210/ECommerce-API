@@ -34,10 +34,11 @@ namespace ECommerce.Application.DTOs.Products
         string? Description,
         string Sku,
         decimal Price,
-        int StockQuantity,
         bool IsActive,
         int CategoryId,
         int BrandId);
+    public record AdjustStockDto(int Delta, string Reason);
+    public record StockAdjustmentResultDto(int ProductId, int StockQuantity);
     public class ProductQueryParams
     {
         public int PageNumber { get; set; } = 1;

@@ -1,4 +1,5 @@
-﻿using ECommerce.Application.Common.Constants;
+﻿using ECommerce.API.Extensions;
+using ECommerce.Application.Common.Constants;
 using ECommerce.Application.Common.Models;
 using ECommerce.Application.DTOs.Products;
 using ECommerce.Application.Services;
@@ -57,7 +58,10 @@ namespace ECommerce.API.Controllers
         }
 
 
-
+        [HttpPatch("{id:int}/stock")]
+        [Authorize(Roles = Roles.Admin)]
+        public async Task<ActionResult<StockAdjustmentResultDto>> AdjustStock(int id, AdjustStockDto dto)
+    => Ok(await _service.AdjustStockAsync(User.GetUserId(), id, dto));
 
 
 

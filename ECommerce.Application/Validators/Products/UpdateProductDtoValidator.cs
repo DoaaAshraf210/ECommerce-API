@@ -26,11 +26,10 @@ namespace ECommerce.Application.Validators.Products
                 .GreaterThan(0)
                 .PrecisionScale(18, 2, false);
 
-            RuleFor(x => x.StockQuantity)
-                .GreaterThanOrEqualTo(0);
 
             RuleFor(x => x.CategoryId).GreaterThan(0);
             RuleFor(x => x.BrandId).GreaterThan(0);
+
         }
 
 
@@ -49,6 +48,6 @@ namespace ECommerce.Application.Validators.Products
 
 
 
-    
-}
+
+    }
 }

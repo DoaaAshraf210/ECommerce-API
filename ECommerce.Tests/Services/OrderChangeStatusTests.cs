@@ -187,6 +187,7 @@ public class PaymentHistoryTests
 // ═════════════════════════════════════════════════════════════
 // 4) CsvBuilder.Escape
 // ═════════════════════════════════════════════════════════════
+
 public class CsvBuilderTests
 {
     [Theory]

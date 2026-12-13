@@ -5,6 +5,7 @@ using ECommerce.Application.DTOs.Products;
 using ECommerce.Application.Interfaces;
 using ECommerce.Application.Interfaces.Repositories;
 using ECommerce.Application.Mappings;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -15,11 +16,13 @@ namespace ECommerce.Application.Services
     {
         private readonly IUnitOfWork _uow;
         private readonly ICacheService _cache;
+        private readonly ILogger<ProductService> _logger;
 
-        public ProductService(IUnitOfWork uow, ICacheService cache)
+        public ProductService(IUnitOfWork uow, ICacheService cache, ILogger<ProductService> logger)
         {
             _uow = uow;
             _cache = cache;
+            _logger = logger;
 
         }
 
@@ -134,6 +137,28 @@ namespace ECommerce.Application.Services
                 },
                 expiration: TimeSpan.FromMinutes(10),
                 tags: new[] { CacheTags.Products });
+        }
+        public async Task<StockAdjustmentResultDto> AdjustStockAsync(Guid adminId, int id, AdjustStockDto dto)
+        {
+            var product = await _uow.Products.GetByIdAsync(id)
+                ?? throw new NotFoundException("Product", id);
+
+            var newQuantity = product.StockQuantity + dto.Delta;
+
+            if (newQuantity < 0)
+                throw new ConflictException($"Stock can't go below zero (current stock: {product.StockQuantity}).");
+
+            product.StockQuantity = newQuantity;
+            await _uow.SaveChangesAsync();                       // الـ RowVersion بيحمي لو عميل اشترى في نفس اللحظة (409)
+
+            await _cache.RemoveByTagAsync(CacheTags.Products);
+            await _cache.RemoveByTagAsync(CacheTags.Dashboard);  // قايمة "المخزون القليل" تتحدث فوراً
+
+            _logger.LogInformation(
+                "Admin {AdminId} adjusted stock of product {ProductId} by {Delta}. Reason: {Reason}",
+                adminId, id, dto.Delta, dto.Reason);
+
+            return new StockAdjustmentResultDto(product.Id, product.StockQuantity);
         }
     }
 }

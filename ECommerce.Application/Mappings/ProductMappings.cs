@@ -42,7 +42,6 @@ namespace ECommerce.Application.Mappings
             p.Description = dto.Description;
             p.Sku = dto.Sku;
             p.Price = dto.Price;
-            p.StockQuantity = dto.StockQuantity;
             p.IsActive = dto.IsActive;
             p.CategoryId = dto.CategoryId;
             p.BrandId = dto.BrandId;

@@ -49,19 +49,33 @@ namespace ECommerce.Application.Services
             if (order.Status != OrderStatus.Pending || order.PaymentStatus == PaymentStatus.Paid)
                 throw new ConflictException("This order can no longer be paid.");
 
-            foreach (var old in await _uow.Payments.GetPendingByOrderAsync(orderId))
+            var stale = await _uow.Payments.GetPendingByOrderAsync(orderId);
+
+            foreach (var old in stale)
             {
                 var state = await _gateway.GetSessionStateAsync(old.ProviderSessionId, ct);
 
                 if (state.Status == GatewaySessionStatus.Paid)
                     throw new ConflictException("Your payment was received and is being confirmed. Please refresh in a moment.");
 
-                if (state.Status == GatewaySessionStatus.Open)
-                    await _gateway.ExpireSessionAsync(old.ProviderSessionId, ct);
-
                 old.Status = PaymentStatus.Cancelled;
             }
 
+            if (stale.Count > 0)
+                await _uow.SaveChangesAsync(ct);                
+
+            foreach (var old in stale)
+            {
+                try { await _gateway.ExpireSessionAsync(old.ProviderSessionId, ct); } 
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    var again = await _gateway.GetSessionStateAsync(old.ProviderSessionId, ct);
+                    if (again.Status == GatewaySessionStatus.Paid)
+                        throw new ConflictException("Your payment was received and is being confirmed. Please refresh in a moment.");
+
+                    _logger.LogWarning(ex, "Could not expire the previous session. PaymentId: {PaymentId}", old.Id);
+                }
+            }
             var contact = await _users.GetContactAsync(userId, ct)
                 ?? throw new NotFoundException("User", userId);
 
