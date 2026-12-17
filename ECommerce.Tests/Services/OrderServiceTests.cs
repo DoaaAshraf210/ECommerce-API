@@ -45,6 +45,12 @@ namespace ECommerce.Tests.Services
                       new UserContact(id, "Doaa", "doaa@test.com", true));
             _links.Setup(l => l.Order(It.IsAny<int>())).Returns("https://shop.test/orders/1");
             _payments.Setup(p => p.CardPaymentsEnabled).Returns(true);
+            _orders.Setup(o => o.GetHistoryAsync(It.IsAny<int>()))
+       .ReturnsAsync(new List<OrderStatusHistory>());
+
+
+
+
             _sut = new OrderService(_uow.Object,
                 new NullLogger<OrderService>(),
                 _notifier.Object,

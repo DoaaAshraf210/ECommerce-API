@@ -63,7 +63,8 @@ public class OrderServiceHistoryTests
         _links.Setup(l => l.Order(It.IsAny<int>())).Returns("https://shop.test/orders/5");
         _products.Setup(p => p.GetByIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
             .ReturnsAsync(new List<Product> { new() { Id = 1, StockQuantity = 7 } });
-
+        _orders.Setup(o => o.GetHistoryAsync(It.IsAny<int>()))
+       .ReturnsAsync(new List<OrderStatusHistory>());
         _sut = new OrderService(
             _uow.Object, NullLogger<OrderService>.Instance, _notifier.Object,
             _users.Object, _emails.Object, _links.Object, _payments.Object);
@@ -118,6 +119,23 @@ public class OrderServiceHistoryTests
         var entry = Assert.Single(order.History);
         Assert.Equal(OrderStatus.Paid, entry.Status);
         Assert.Equal(OrderActor.Admin, entry.Actor);
+    }
+    [Fact]
+    public async Task GetMyOrder_ReturnsTimelineFromHistory()
+    {
+        var userId = Guid.NewGuid();
+        var order = NewPendingOrder(userId);
+        _orders.Setup(o => o.GetByIdWithItemsAsync(5)).ReturnsAsync(order);
+        _orders.Setup(o => o.GetHistoryAsync(5)).ReturnsAsync(new List<OrderStatusHistory>
+    {
+        new() { Status = OrderStatus.Pending, Actor = OrderActor.Customer, Note = "Order placed" },
+        new() { Status = OrderStatus.Paid, Actor = OrderActor.Admin }
+    });
+
+        var result = await _sut.GetMyOrderAsync(userId, 5);
+
+        Assert.Equal(2, result.Timeline!.Count);
+        Assert.Equal("Pending", result.Timeline[0].Status);
     }
 }
 

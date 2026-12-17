@@ -159,7 +159,7 @@ namespace ECommerce.Application.Services
 
             _logger.LogInformation("Order {OrderNumber}  cancelled by user {UserId}.", order.OrderNumber, userId);
             await QueueStatusEmailAsync(order);
-            return order.ToDto();
+            return await WithTimelineAsync(order.ToDto());
         }
 
         // ================= admin =================
@@ -216,7 +216,10 @@ namespace ECommerce.Application.Services
                 order.OrderNumber, oldStatus, order.Status);
 
             await QueueStatusEmailAsync(order);
-            return order.ToDto();
+            //return order.ToDto();
+
+
+            return await WithTimelineAsync(order.ToDto());
         }
         private async Task<OrderDto> WithTimelineAsync(OrderDto dto)
         {
